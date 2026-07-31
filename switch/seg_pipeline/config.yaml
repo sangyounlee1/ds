@@ -1,0 +1,80 @@
+# =============================================================================
+# switch_seg_pipeline configuration
+# HRNet(OCRNet) segmentation → mask postprocessing → PaddleOCR
+# =============================================================================
+
+# --- Model inference ---
+model:
+  # PaddleSeg exported model directory (contains model.pdmodel + model.pdiparams)
+  # Set via CLI --model_dir or override here
+  model_dir: null
+
+  # Preprocessing must match training config (train_config_v2.yml)
+  # ResizeByLong(768) + Padding(768x768, pad_value=255)
+  long_size: 768
+  target_size: [768, 768]
+  pad_value: 255
+
+  # Use GPU if available
+  use_gpu: true
+
+# --- Class mapping (must match training labels.txt) ---
+classes:
+  background: 0
+  solid_hline: 1
+  dashed_hline: 2
+
+# Pseudo-color mask color mapping (BGR) from PaddleSeg predict output
+# NOTE: Model v2 has swapped predictions - green=dashed(stage boundary), blue=solid(H/L split)
+# Set swap_solid_dashed: true to correct this
+pseudo_color_map:
+  background: [0, 0, 0]       # black
+  solid_hline: [0, 255, 0]    # green (class 1 in pseudo_color)
+  dashed_hline: [255, 0, 0]   # blue (class 2 in pseudo_color)
+  swap_solid_dashed: true      # swap solid/dashed after loading (model has them reversed)
+
+# --- Mask postprocessing ---
+postprocess:
+  # Minimum connected-component width as ratio of image width
+  # Lines shorter than this are treated as noise
+  min_line_width_ratio: 0.15
+
+  # Maximum vertical thickness (pixels) for a valid line component
+  max_line_height_px: 20
+
+  # Y tolerance (pixels) for merging fragments into one line
+  merge_y_threshold: 8
+
+  # Morphology close kernel size (horizontal, pixels) — per class
+  solid_morph_kernel: 7
+  dashed_morph_kernel: 7
+
+  # Max horizontal gap (pixels) to merge broken fragments — per class
+  solid_max_gap_px: 30
+  dashed_max_gap_px: 60
+
+  # Margin (pixels) to add above/below zone boundaries for OCR crop
+  zone_margin_y: 4
+
+  # Margin (pixels) to add left/right for OCR crop
+  zone_margin_x: 4
+
+  # Ignore top/bottom edges (ratio of image height) - sometimes border is detected
+  edge_ignore_ratio: 0.03
+
+# --- OCR ---
+ocr:
+  lang: en
+  use_gpu: true
+  # Confidence threshold for OCR results
+  confidence_threshold: 0.4
+  # det/rec model (null = use default PaddleOCR pretrained)
+  det_model_dir: null
+  rec_model_dir: null
+
+# --- Output ---
+output:
+  save_debug_images: true
+  debug_dir: ./debug_output
+  # Output format: jsonl or csv
+  format: jsonl
